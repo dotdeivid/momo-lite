@@ -67,8 +67,8 @@ gh secret set MOMO_KEY_ALIAS --body momo-lite
 gh secret set MOMO_KEY_PASSWORD        # prompts for the value
 ```
 
-- **CI** (`ci.yml`) builds the APK artifact only when the secrets exist; pull requests from
-  forks get no secrets and run format, analyze and tests only.
+- **CI** (`ci.yml`) checks format, analysis and tests on pull requests. It builds no APK
+  and needs no secrets.
 - **Release** (`release.yml`) refuses to build without the secrets, so a published release is
   always installable over the previous one.
 
