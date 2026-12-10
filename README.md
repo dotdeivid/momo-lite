@@ -23,7 +23,7 @@ flutter run                      # on a connected Android device
 
 Release builds need a release key; see [docs/RELEASE.md](docs/RELEASE.md).
 
-CI (GitHub Actions) checks formatting, runs analyze and tests, and uploads the signed APK as the `momo-lite-apk` artifact when the signing secrets exist.
+CI (GitHub Actions) checks formatting, runs analyze and tests on every pull request. The APK is built and published only when `develop` is merged into `main` (see [docs/RELEASE.md](docs/RELEASE.md)).
 
 ## License
 
