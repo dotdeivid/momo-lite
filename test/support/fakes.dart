@@ -207,6 +207,8 @@ Future<(FakeGateway, FakePreview, SharedPreferences)> pumpApp(
   final gateway = FakeGateway();
   setup?.call(gateway);
   final preview = FakePreview();
+  // A fresh launch: unmount any app an earlier call pumped, so its state is not reused.
+  await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
     MomoApp(gateway: gateway, store: SettingsStore(sp), preview: preview),
   );

@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:momo_lite/platform/platform_gateway.dart';
 import 'package:momo_lite/preview/preview_controller.dart';
 import 'package:momo_lite/theme/momo_theme.dart';
+import 'package:momo_lite/ui/chrome.dart';
+import 'package:momo_lite/ui/dialogs.dart';
 
 import 'support/fakes.dart';
 
@@ -51,11 +53,14 @@ void main() {
     expectOpenDocument(tester, 'next.md');
     await chooseMenu(tester, 'Recent');
     final names = tester
-        .widgetList<Text>(find.textContaining('.md'))
-        .map((t) => t.data)
-        .where((n) => n == 'next.md' || n == 'guide.md')
-        .toList();
-    expect(names.take(2), ['next.md', 'guide.md']);
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(MomoCard),
+            matching: find.textContaining('.md'),
+          ),
+        )
+        .map((t) => t.data);
+    expect(names, ['next.md', 'guide.md']);
 
     // A recent file deleted elsewhere: a toast, and it leaves the list.
     gateway.files.remove(_notes);
@@ -176,15 +181,20 @@ void main() {
     expect(find.text('Copied'), findsOneWidget);
 
     // Scrolling down hides the bars; scrolling up brings them back.
+    bool barHidden() => tester
+        .widget<CollapsibleBar>(
+          find.ancestor(
+            of: find.byKey(const Key('file-name')),
+            matching: find.byType(CollapsibleBar),
+          ),
+        )
+        .hidden;
     preview.scroll(PreviewScroll.down);
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byKey(const Key('file-name'))).height, 0);
+    expect(barHidden(), isTrue);
     preview.scroll(PreviewScroll.up);
     await tester.pumpAndSettle();
-    expect(
-      tester.getSize(find.byKey(const Key('file-name'))).height,
-      greaterThan(0),
-    );
+    expect(barHidden(), isFalse);
   });
 
   testWidgets('theme dialog previews live and persists only on Save', (
