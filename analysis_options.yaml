@@ -1,0 +1,19 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+
+linter:
+  rules:
+    - unawaited_futures
+    - avoid_dynamic_calls
+    - directives_ordering
+    - prefer_final_locals
+    - prefer_final_in_for_each
+    - avoid_void_async
+    - cancel_subscriptions
+    - close_sinks
+    - unnecessary_lambdas
+    - use_super_parameters

@@ -1,0 +1,127 @@
+name: Release
+
+# Builds the signed arm64 APK and publishes it to a GitHub Release. Used in two ways:
+# - pushing a `v*` tag manually;
+# - called from release-candidate.yml on every merge to main (prerelease `vX.Y.Z-N`).
+# promote.yml does not rebuild: it promotes the exact APK tested in the RC.
+on:
+  push:
+    tags: ['v*']
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag (e.g. v1.1.0-1)
+        type: string
+        required: true
+      ref:
+        description: Commit to build and tag
+        type: string
+        required: true
+      build_name:
+        description: APK versionName without RC suffix so the promoted APK shows X.Y.Z
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      REF: ${{ inputs.ref || github.sha }}
+      BUILD_NAME: ${{ inputs.build_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.50.0
+          channel: stable
+          cache: true
+
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*') }}
+          restore-keys: ${{ runner.os }}-gradle-
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      # A release signed with a throwaway debug key could not be installed over the
+      # previous one, so releases refuse to build without the release key.
+      - name: Set up release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MOMO_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MOMO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOMO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MOMO_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Release signing secrets are missing (MOMO_KEYSTORE_BASE64, MOMO_KEYSTORE_PASSWORD, MOMO_KEY_ALIAS, MOMO_KEY_PASSWORD). See docs/RELEASE.md."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/momo-release.jks"
+          chmod 600 "$RUNNER_TEMP/momo-release.jks"
+          echo "MOMO_KEYSTORE_PATH=$RUNNER_TEMP/momo-release.jks" >> "$GITHUB_ENV"
+
+      # versionCode = minutes since 1970: always increases across RCs and manual tags
+      # so each APK installs cleanly over the previous one.
+      - name: Build APK (arm64 release)
+        env:
+          MOMO_KEYSTORE_PASSWORD: ${{ secrets.MOMO_KEYSTORE_PASSWORD }}
+          MOMO_KEY_ALIAS: ${{ secrets.MOMO_KEY_ALIAS }}
+          MOMO_KEY_PASSWORD: ${{ secrets.MOMO_KEY_PASSWORD }}
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64 \
+            --obfuscate --split-debug-info=build/symbols --extra-gen-snapshot-options=--strip \
+            --build-name="${BUILD_NAME:-${TAG#v}}" \
+            --build-number="$(( $(date +%s) / 60 ))"
+
+      # Obfuscated stack traces are read back with these symbols (`flutter symbolize`).
+      # They stay a private workflow artifact and never go into the public release.
+      - name: Keep debug symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: symbols-${{ env.TAG }}
+          path: build/symbols
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Clean up signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/momo-release.jks"
+
+      - name: Rename APK
+        run: |
+          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+             "build/app/outputs/flutter-apk/momo-lite-${TAG}-arm64.apk"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ env.REF }}
+          name: 'Momo Lite ${{ env.TAG }}'
+          generate_release_notes: true
+          files: build/app/outputs/flutter-apk/momo-lite-${{ env.TAG }}-arm64.apk
+          prerelease: ${{ contains(env.TAG, '-') }}

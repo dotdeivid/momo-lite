@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Momo mark: a geometric "M" centered in the adaptive icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1F0A09"
+        android:pathData="M37,71 L37,37 L44,37 L54,52.5 L64,37 L71,37 L71,71 L65,71 L65,48 L54,64.5 L43,48 L43,71 Z" />
+</vector>
